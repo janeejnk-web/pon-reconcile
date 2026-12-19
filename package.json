@@ -1,0 +1,11 @@
+{
+  "name": "pon-reconcile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline comparison of GPON ONT inventory exports",
+  "license": "MIT",
+  "repository": "github:janeejnk-web/pon-reconcile",
+  "bin": { "pon-reconcile": "src/cli.js" },
+  "engines": { "node": ">=20" },
+  "scripts": { "build": "node scripts/build.js", "test": "node --test" }
+}

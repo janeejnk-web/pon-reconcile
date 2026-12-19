@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PON Reconcile · Offline inventory comparison</title>
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap line">
+      <div class="brand"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
+        <rect width="34" height="34" rx="10" fill="#0c7164"/>
+        <g stroke="white" stroke-width="2.3" fill="none">
+          <path d="M8 23h5c6 0 4-12 10-12h3M8 11h4c6 0 5 12 11 12h3"/>
+          <circle cx="8" cy="11" r="1.6"/><circle cx="8" cy="23" r="1.6"/>
+        </g>
+        <circle cx="26" cy="11" r="2.7" fill="#c4f785"/><circle cx="26" cy="23" r="2.7" fill="#c4f785"/>
+      </svg>PON Reconcile</div>
+      <span class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8-3 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11zM8.5 12l2.5 2.5 5-5"/></svg> Offline · No uploads</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>This tool needs JavaScript to compare your local files.</noscript>
+    <div class="intro line">
+      <div><h1>Compare ONT inventories</h1>
+      <p>Find missing, moved and duplicate devices across two GPON exports.</p></div>
+      <button id="demo" class="secondary"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Try example</button>
+      <button id="reset" class="secondary" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>Start over</button>
+    </div>
+    <div class="inputs" id="inputs"></div>
+    <template id="source">
+      <section class="card source">
+        <div class="line">
+          <h2><span class="number"></span><span class="title"></span></h2>
+          <button class="remove plain" hidden>Remove</button>
+        </div>
+        <input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" hidden>
+        <button class="drop">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 15V4M7 9l5-5 5 5"/></svg>
+          <span>Drop a CSV here or <strong>choose file</strong></span>
+          <small></small>
+        </button>
+        <div class="mapping" hidden>
+          <div class="fileline"><span class="filename"></span><span class="size"></span></div>
+          <div class="columns">
+            <label>Serial number<select class="serial"></select></label>
+            <label>Location <span>(optional)</span><select class="location"></select></label>
+          </div>
+        </div>
+        <p class="error" role="alert"></p>
+      </section>
+    </template>
+    <div class="actions line">
+      <p id="tip">UTF-8 CSV or TSV · Up to 50,000 rows and 10 MiB per file</p>
+      <button id="compare" class="primary" disabled>Compare inventories <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
+    </div>
+    <section class="card" id="report" hidden>
+      <div class="reportHead line">
+        <div><h2 id="summary" tabindex="-1"></h2><p id="description"></p></div>
+        <button id="download" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 4v11M7 10l5 5 5-5"/></svg>Export CSV</button>
+      </div>
+      <div class="filters">
+        <div id="chips" role="group" aria-label="Filter by status"></div>
+        <div class="line searchline">
+          <input type="search" id="search" placeholder="Search serial or location" aria-label="Search serial or location" maxlength="128">
+          <span id="showing" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="scroll" role="region" aria-label="Comparison results" tabindex="0">
+        <table><thead><tr><th>Status</th><th>GPON serial</th><th>Before</th><th>After</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="line pages">
+        <small>Numbers after # refer to data rows. The export covers all filtered pages.</small>
+        <div class="pagination"><button id="prev" class="secondary">Previous</button><span id="page"></span><button id="next" class="secondary">Next</button></div>
+      </div>
+    </section>
+    <details>
+      <summary>How to prepare your files</summary>
+      <p>Select exports with the same coverage and one ONT per row. Include a header and a GPON serial column. A MAC address can resemble a serial, so check the column carefully.</p>
+      <p>Use comparable location labels on both sides to detect moves. For multiple OLTs, include both site and port in the same column. Blank or unmapped locations allow a serial match only.</p>
+      <p>Commas, semicolons and tabs are detected separately for each file. Downloaded reports contain serials and locations. Share them with care.</p>
+    </details>
+    <details>
+      <summary>How serials and duplicates are matched</summary>
+      <p>Printed serials combine a four-character vendor code with eight hexadecimal digits. <code>DEMO-00000001</code> and its byte form <code>44454D4F00000001</code> describe the same device.</p>
+      <p>One repeated serial counts as one duplicate group. Review all its records in the CSV export. Invalid values stay separate. Check any differences against the original exports before changing equipment.</p>
+    </details>
+  </main>
+  <footer class="wrap line"><span>PON Reconcile · v1.0.0</span><span>MIT License</span></footer>
+  <script src="src/csv.js"></script>
+  <script src="src/compare.js"></script>
+  <script src="src/inventory.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
