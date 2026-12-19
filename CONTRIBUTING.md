@@ -7,6 +7,12 @@ An example that exposes a missed move or a bad match is as useful as a patch.
 
 Issues and pull requests are public. Never paste actual inventories, company or customer information, equipment identifiers, credentials, or private configuration. Remove sensitive information from command output and images. If a problem involves a private system, reproduce it with invented values first.
 
+## Contribute a small example
+
+[Fork this repository](https://github.com/janeejnk-web/pon-reconcile/fork) and follow the [sample pair guide](examples/community/README.md). A useful first case might be a duplicate serial in one export and a blank slot in another. Build the files from scratch using invented data. Run `node --test test/community.test.js` and open a pull request explaining which assumption the case tests. No JavaScript changes are necessary.
+
+If you cannot reproduce the issue with fictional rows, describe the workflow in words in the [feedback form](https://github.com/janeejnk-web/pon-reconcile/issues/new?template=field-feedback.yml). Include the one step that made you pause.
+
 ## Reproduce a problem
 
 1. Reduce each input to its header and a few rows. Change all identifying values, preserving only the formatting that triggers the problem.

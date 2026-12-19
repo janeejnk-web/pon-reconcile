@@ -75,3 +75,20 @@ test('the multi-OLT demo uses the CLI fixtures and a matching release number', (
   assert.ok(read('index.html').includes(version));
   assert.ok(read('src/summary.js').includes(version));
 });
+
+test('online, portable and print versions share only the public two-site exercise', () => {
+  const demo = 'https://janeejnk-web.github.io/pon-reconcile/#sites';
+  const discussion = 'https://github.com/janeejnk-web/pon-reconcile/discussions/1';
+  const guide = read('guide/try.html');
+  for (const page of [read('index.html'), build()]) {
+    const tag = page.match(/<input id="demoLink"[^>]*>/)[0];
+    assert.match(tag, /\breadonly\b/);
+    assert.equal(tag.match(/value="([^"]+)"/)[1], demo);
+    assert.ok(page.includes('href="' + discussion + '"'));
+  }
+  assert.ok(guide.includes('href="' + discussion + '"'));
+  assert.equal(guide.split('href="' + demo + '"').length - 1, 2);
+  assert.ok(guide.includes('src="demo-qr.svg"'));
+  assert.doesNotMatch(guide, /<script\b|<form\b|\bsrc="https?:/i);
+  assert.doesNotMatch(read('guide/demo-qr.svg'), /<script\b|<image\b|\bhref=/i);
+});

@@ -1,0 +1,3 @@
+# Allow only the named sample pair in each community folder.
+!*/before.csv
+!*/after.csv

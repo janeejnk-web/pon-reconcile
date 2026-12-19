@@ -9,7 +9,15 @@ Neither connects to an OLT or changes device configuration.
 
 ## Did an ONT move to another OLT but keep the same port?
 
+<a href="https://janeejnk-web.github.io/pon-reconcile/#sites"><img src="guide/demo-qr.svg" width="135" height="135" align="right" alt="Scan this QR code to try the fictional multi-OLT comparison on a phone"></a>
+
 [Run this example](https://janeejnk-web.github.io/pon-reconcile/#sites) with the fictional [original](examples/sites-before.csv) and [updated](examples/sites-after.csv) exports. The tool recognizes the same serial in two different formats and checks its location across the network.
+
+Select **Moved** and then **Matched**. What tells you whether the second location is complete? The hints are available in English and Malayalam. No login or files are needed.
+
+[Tell us what was unclear](https://github.com/janeejnk-web/pon-reconcile/discussions/1) · [Print a team exercise](https://janeejnk-web.github.io/pon-reconcile/guide/try.html)
+
+<br clear="right">
 
 | GPON serial | Before | After | Finding |
 | --- | --- | --- | --- |
@@ -26,6 +34,8 @@ Neither connects to an OLT or changes device configuration.
 5. Choose **Save summary** to download a printable HTML report with all counts and no identifiers. **Export CSV** includes the detailed rows matching the current filters across all pages.
 
 File parsing and comparison run on your device. The hosted page loads its code from GitHub Pages. The app makes no requests with your inputs and has no analytics. Use the standalone download when you need to work completely offline.
+
+**Share demo** copies a fixed link to the fictional multi-OLT example. Your own data, results and filters stay out of the link. If a colleague sent you the demo, you can reply to them with one thing that was hard to understand. Please keep screenshots and real device details private.
 
 The [before](examples/before.csv) and [after](examples/after.csv) examples contain
 7 and 9 data rows. You should see **9 groups**, including **5 findings**.
@@ -129,6 +139,8 @@ Exit codes are `0` for success, `1` for an error and `2` for findings when
 `--fail-on-changes` is set.
 
 ## Build and contribute
+
+Want to help without writing JavaScript? [Fork the project](https://github.com/janeejnk-web/pon-reconcile/fork) and [add a fictional import example](examples/community/README.md). Each example becomes a test for future releases. If this tool is useful to you, a GitHub star makes it easy to find again.
 
 Run `node --test` to check your changes. Run `node scripts/build.js` to create
 `dist/pon-reconcile.html`, a single file you can carry to an offline workstation.

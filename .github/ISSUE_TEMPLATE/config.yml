@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Discuss the multi-OLT example
+    url: https://github.com/janeejnk-web/pon-reconcile/discussions/1
+    about: Tell us which part of the fictional demo was unclear. Keep real data private.

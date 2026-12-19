@@ -6,6 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PON Reconcile · Compare GPON ONT inventories offline</title>
   <meta name="description" content="Compare GPON serial numbers, OLTs and ports in two CSV or spreadsheet exports. Find missing, moved and duplicate ONTs in your browser. No inventory uploads.">
+  <meta property="og:title" content="PON Reconcile · Did an ONT change OLTs but keep the same port?">
+  <meta property="og:description" content="Try a GPON migration check with fictional data. Compare CSV files or pasted spreadsheet rows offline, without uploading inventories.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://janeejnk-web.github.io/pon-reconcile/">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0c7164">
   <link rel="stylesheet" href="src/style.css">
@@ -68,6 +72,14 @@
       <p role="alert" class="error" id="pasteError"></p>
       <div class="buttonRow"><button id="cancelPaste" class="secondary">Cancel</button><button id="importPaste" class="primary">Import rows</button></div>
     </dialog>
+    <dialog id="shareDialog" aria-labelledby="shareTitle" aria-describedby="shareHint">
+      <h2 id="shareTitle">Share the multi-OLT demo</h2>
+      <p id="shareHint">This link always opens three fictional ONTs. It contains no files, results or search terms.</p>
+      <label for="demoLink">Public demo link</label>
+      <input id="demoLink" type="text" readonly spellcheck="false" value="https://janeejnk-web.github.io/pon-reconcile/#sites">
+      <p id="copyStatus" role="status"></p>
+      <div class="buttonRow"><button id="closeShare" class="secondary">Close</button><button id="copyLink" class="primary">Copy link</button></div>
+    </dialog>
     <div class="actions line">
       <div><p id="tip" role="status">UTF-8 CSV or TSV · Up to 50,000 rows and 10 MiB per file</p>
       <div class="textActions"><button class="plain" id="template">Download sample CSV</button>
@@ -83,6 +95,10 @@
         </div>
       </div>
       <div id="notice" role="status" hidden><span id="message"></span><button class="plain" id="useOwn" hidden>Use my files →</button></div>
+      <div id="exercise" hidden>
+        <div class="line"><strong id="question"></strong><button id="language" class="plain" lang="ml">മലയാളം</button></div>
+        <p id="clue" aria-live="polite"></p>
+      </div>
       <div class="filters">
         <div id="chips" role="group" aria-label="Filter by status"></div>
         <div class="line searchline">
@@ -99,6 +115,15 @@
         <small>Each # marks a data row. CSV includes all filtered pages and their identifiers.</small>
         <div class="pagination"><button id="prev" class="secondary">Previous</button><span id="page"></span><button id="next" class="secondary">Next</button></div>
       </div>
+      <div class="community">
+        <div><strong>How did the comparison go?</strong>
+          <p>Keep exports, serials and screenshots private.</p></div>
+        <div class="responses">
+          <a id="demoFeedback" href="https://github.com/janeejnk-web/pon-reconcile/discussions/1" target="_blank" rel="noopener noreferrer">Discuss the demo</a>
+          <a id="fieldFeedback" href="https://github.com/janeejnk-web/pon-reconcile/issues/new?template=field-feedback.yml" target="_blank" rel="noopener noreferrer">Give field feedback</a>
+          <button class="secondary" id="shareDemo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 15l6-6M7 12l-2 2a4 4 0 0 0 6 6l2-2M11 6l2-2a4 4 0 0 1 6 6l-2 2"/></svg>Share demo</button>
+        </div>
+      </div>
     </section>
     <details>
       <summary>How to prepare your files</summary>
@@ -113,12 +138,13 @@
     </details>
   </main>
   <footer class="wrap line">
-    <span>PON Reconcile · v1.1.0 · MIT</span>
+    <span>PON Reconcile · v1.2.0 · MIT</span>
     <nav aria-label="Project">
       <a href="https://github.com/janeejnk-web/pon-reconcile/releases/latest/download/pon-reconcile.html" rel="noreferrer">Offline version</a>
       <a href="https://github.com/janeejnk-web/pon-reconcile/blob/main/guide/malayalam.md" lang="ml" target="_blank" rel="noopener noreferrer">മലയാളം</a>
       <a href="https://github.com/janeejnk-web/pon-reconcile/issues/new/choose" target="_blank" rel="noopener noreferrer">Give feedback</a>
-      <a href="https://github.com/janeejnk-web/pon-reconcile" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://github.com/janeejnk-web/pon-reconcile/tree/main/examples/community" target="_blank" rel="noopener noreferrer">Contribute an example</a>
+      <a href="https://github.com/janeejnk-web/pon-reconcile" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
     </nav>
   </footer>
   <script src="src/csv.js"></script>

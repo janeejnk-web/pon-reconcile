@@ -103,7 +103,7 @@ footer{border-top:1px solid #c1dfda;padding-top:14px}
 </head>
 <body>
 <main>
-<header><strong>PON Reconcile</strong><span>v1.1.0</span></header>
+<header><strong>PON Reconcile</strong><span>v1.2.0</span></header>
 <h1>Inventory summary</h1>
 <dl>
 <div><dt>Before rows</dt><dd>${number(beforeRows)}</dd></div>

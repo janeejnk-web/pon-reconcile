@@ -22,7 +22,7 @@ test('the example summary covers every group, including unchanged and matched', 
   assert.match(html, /<dt>Before rows<\/dt><dd>7<\/dd>/);
   assert.match(html, /<dt>Findings<\/dt><dd>5<\/dd>/);
   assert.match(html, /PON Reconcile/);
-  assert.match(html, /v1\.1\.0/);
+  assert.ok(html.includes('v' + require('../package.json').version));
   assert.doesNotMatch(html, /DEMO|North|South|before\.csv|after\.csv/);
 });
 

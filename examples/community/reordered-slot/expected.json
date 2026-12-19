@@ -1,0 +1,19 @@
+{
+  "before": {
+    "delimiter": ";",
+    "serial": "ONU SN",
+    "location": ["OLT Name", "Frame ID", "Slot ID", "PON Port"]
+  },
+  "after": {
+    "delimiter": ",",
+    "serial": "GPON_SN",
+    "location": ["Site ID", "Frame No", "Slot No", "Interface"]
+  },
+  "groups": [
+    ["DEMO00000021", "moved"],
+    ["DEMO00000022", "unchanged"],
+    ["DEMO00000023", "missing"],
+    ["DEMO00000024", "added"]
+  ],
+  "findings": 3
+}

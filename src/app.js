@@ -266,6 +266,57 @@
   }
   sources.push(source('Before', 1), source('After', 2));
 
+  // Only the built-in two-site exercise has these known answers.
+  const exercise = find('exercise');
+  let malayalam = false;
+  const answers = {
+    moved: ['The OLT changed from North to South. Both ports are 07.',
+      'OLT North-ൽ നിന്ന് South-ലേക്ക് മാറി. രണ്ടിടത്തും പോർട്ട് 07 ആണ്.'],
+    unchanged: ['The ONT stayed on North, port 08. Both full locations match.',
+      'ഈ ONT North-ലെ പോർട്ട് 08-ൽ തന്നെയാണ്. ലൊക്കേഷനിൽ മാറ്റമില്ല.'],
+    matched: ['The new export has no slot for this ONT. A matching serial alone cannot confirm its location.',
+      'പുതിയ ലിസ്റ്റിൽ സ്ലോട്ട് നമ്പർ ഇല്ല. സീരിയൽ നമ്പർ മാത്രം നോക്കി ലൊക്കേഷൻ ഉറപ്പിക്കാനാകില്ല.']
+  };
+  function explainExample() {
+    if (exercise.hidden) return;
+    const lang = malayalam ? 'ml' : 'en';
+    const choice = malayalam ? 1 : 0;
+    const question = find('question');
+    const clue = find('clue');
+    question.lang = clue.lang = lang;
+    question.textContent = ['Which ONT changed OLTs but kept the same port?',
+      'പോർട്ട് നമ്പർ മാറാതെ മറ്റൊരു OLT-യിലേക്ക് മാറിയ ONT ഏതാണ്?'][choice];
+    clue.textContent = (answers[status] || [
+      'Select Moved to check the change. Then select Matched to see why one location is uncertain.',
+      'മാറ്റം കാണാൻ Moved അമർത്തുക. ഒരു ലൊക്കേഷൻ ഉറപ്പിക്കാനാകാത്തതിന്റെ കാരണം അറിയാൻ Matched അമർത്തുക.'
+    ])[choice];
+    find('language').textContent = malayalam ? 'English' : 'മലയാളം';
+    find('language').lang = malayalam ? 'en' : 'ml';
+  }
+  find('language').onclick = () => { malayalam = !malayalam; explainExample(); };
+
+  // Only a fixed, public example link can leave this dialog. Never copy the current URL.
+  const share = find('shareDialog');
+  const demoLink = find('demoLink');
+  const publicExample = demoLink.defaultValue;
+  find('shareDemo').onclick = () => {
+    demoLink.value = publicExample;
+    find('copyStatus').textContent = '';
+    share.showModal();
+    demoLink.select();
+  };
+  find('closeShare').onclick = () => share.close();
+  find('copyLink').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(publicExample);
+      find('copyStatus').textContent = 'Demo link copied.';
+    } catch {
+      demoLink.focus();
+      demoLink.select();
+      find('copyStatus').textContent = 'Copy the selected link using your device’s Copy command.';
+    }
+  };
+
   function locationCell(records) {
     const td = document.createElement('td');
     if (!records.length) td.textContent = '—';
@@ -310,6 +361,7 @@
 
   function filter() {
     page = 0;
+    explainExample();
     const query = search.value.trim().toLowerCase();
     function matches(row) {
       return row.serial.toLowerCase().includes(query) || row.location.toLowerCase().includes(query);
@@ -336,6 +388,10 @@
     const warnings = [];
     if (before.example) warnings.push('Fictional example.');
     find('useOwn').hidden = !before.example;
+    exercise.hidden = !sources.every(s => s.example === 'sites' && s.mapping().autoLocation &&
+      s.serial.value === inspect(s.table.headers).serial);
+    find('demoFeedback').hidden = exercise.hidden;
+    find('fieldFeedback').hidden = !exercise.hidden;
     if (!groups.some(g => g.before.length && g.after.length)) {
       warnings.push('No shared serials. Check the serial columns and whether both exports cover the same equipment.');
     } else if (counts.matched) {
@@ -402,7 +458,7 @@
   ];
   async function showExample(data) {
     await Promise.all(sources.map((s,i) => s.load(new File([data[i]],
-      i === 0 ? 'example-before.csv' : 'example-after.csv'), true)));
+      i === 0 ? 'example-before.csv' : 'example-after.csv'), data === siteSamples ? 'sites' : 'example')));
     if (sources.every(s => s.example)) run();
   }
   find('demo').onclick = () => showExample(samples);
