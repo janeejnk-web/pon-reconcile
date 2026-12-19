@@ -20,7 +20,7 @@ test('portable HTML embeds the actual assets in order, with exact CSP hashes', (
   assert.ok(directives.includes("default-src 'none'"));
   for (const [tag, files] of [
     ['style', ['style.css']],
-    ['script', ['csv.js', 'compare.js', 'inventory.js', 'app.js']],
+    ['script', ['csv.js', 'compare.js', 'inventory.js', 'summary.js', 'app.js']],
   ]) {
     const matches = html.matchAll(new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>', 'gi'));
     const blocks = Array.from(matches, m => m[1]);
@@ -38,12 +38,14 @@ test('the build reads a closed list, normalizes CRLF and preserves literal $& se
 <script src="src/csv.js"></script>
 <script src="src/compare.js"></script>
 <script src="src/inventory.js"></script>
+<script src="src/summary.js"></script>
 <script src="src/app.js"></script>`,
     'LICENSE': 'Example license\n',
     'src/style.css': 'body { color: navy; }\n',
     'src/csv.js': 'const csv = "$&";\n',
     'src/compare.js': 'const compare = 1;\n',
     'src/inventory.js': 'const inventory = 2;\n',
+    'src/summary.js': 'const summary = 4;\n',
     'src/app.js': 'const app = 3;\n',
   };
   const requested = [];
@@ -64,4 +66,12 @@ test('offline example uses the same files as the CLI quick start', () => {
   const sample = read('src/app.js').match(/const samples = (\[[\s\S]*?\]);/);
   assert.ok(sample);
   assert.deepEqual(JSON.parse(sample[1]), [read('examples/before.csv'), read('examples/after.csv')]);
+});
+
+test('the multi-OLT demo uses the CLI fixtures and a matching release number', () => {
+  const sample = read('src/app.js').match(/const siteSamples = (\[[\s\S]*?\]);/);
+  assert.deepEqual(JSON.parse(sample[1]), [read('examples/sites-before.csv'), read('examples/sites-after.csv')]);
+  const version = 'v' + JSON.parse(read('package.json')).version;
+  assert.ok(read('index.html').includes(version));
+  assert.ok(read('src/summary.js').includes(version));
 });

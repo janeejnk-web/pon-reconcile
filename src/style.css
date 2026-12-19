@@ -340,3 +340,72 @@ footer.wrap { margin-top: auto; padding-block: 32px 24px; color: var(--muted); f
   td.empty { grid-column: 1 / -1; }
   td .occurrence small { display: inline; margin-left: 6px; }
 }
+
+/* Spreadsheet input and ordered location fields */
+button.plain { color: var(--teal); }
+button.plain:hover { color: var(--dark-teal); }
+button.remove { color: var(--muted); }
+.paste { align-self: center; margin: 9px 0 -6px; padding: 5px 9px; }
+#template, .addField { margin-top: 5px; }
+#tip.warning, .quality { color: #8d5011; }
+.quality { font-size: .85rem; margin-top: 7px; }
+.quality:empty { display: none; }
+.columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.locations { display: contents; }
+.componentTitle { color: var(--ink); font-weight: 600; }
+.buttonRow { display: flex; gap: 9px; flex-shrink: 0; justify-content: flex-end; }
+#notice {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  margin: 0 var(--pad) 16px;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-size: .86rem;
+  background: #edf7f5;
+  color: #174a41;
+}
+dialog {
+  width: min(560px, 92vw);
+  padding: var(--pad);
+  border-radius: 18px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 70px #0b312f24;
+}
+dialog::backdrop { background: #102c3d65; }
+dialog p { font-size: .925rem; margin: 10px 0 16px; }
+dialog .error:empty { display: none; }
+textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 144px;
+  height: min(30vh, 280px);
+  border-radius: 10px;
+  border: 1px solid #b6c8cb;
+  font: 14px/1.5 "SFMono-Regular", Consolas, monospace;
+  padding: 14px;
+  tab-size: 4;
+  color: var(--ink);
+}
+dialog .buttonRow { margin-top: 16px; }
+footer nav { display: flex; gap: 16px; flex-wrap: wrap; }
+footer a { color: var(--teal); text-underline-offset: 3px; }
+@media (max-width: 820px) {
+  .reportHead { align-items: start; flex-direction: column; }
+}
+@media (max-width: 570px) {
+  #notice { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .reportHead .buttonRow { width: 100%; }
+  .buttonRow > button { flex: 1; padding-inline: 7px; }
+  footer.wrap { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .columns { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+  #template { display: flex; margin-inline: auto; }
+  textarea { font-size: 16px; }
+}
+.textActions { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: baseline; }
+@media (max-width: 570px) {
+  .textActions { justify-content: center; }
+  #template { margin-inline: 0; }
+}

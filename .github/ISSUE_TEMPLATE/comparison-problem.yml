@@ -1,0 +1,36 @@
+name: Comparison problem
+description: Report an incorrect match, import error or unexpected result with fictional input.
+title: "[Comparison] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Use only invented rows. Do not upload live exports, network details, screenshots from production or customer data.
+  - type: input
+    id: runtime
+    attributes:
+      label: Which version and browser or Node.js version were you using?
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Small fictional example and column selections
+      description: Include only the headers and rows needed to reproduce the problem.
+      placeholder: |
+        Before
+        SN,OLT,Port
+        DEMO00000001,East,07
+
+        After
+        SN,OLT,Port
+        DEMO00000001,West,07
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true

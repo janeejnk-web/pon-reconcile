@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PON Reconcile · Offline inventory comparison</title>
+  <title>PON Reconcile · Compare GPON ONT inventories offline</title>
+  <meta name="description" content="Compare GPON serial numbers, OLTs and ports in two CSV or spreadsheet exports. Find missing, moved and duplicate ONTs in your browser. No inventory uploads.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0c7164">
   <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
@@ -18,14 +21,14 @@
         </g>
         <circle cx="26" cy="11" r="2.7" fill="#c4f785"/><circle cx="26" cy="23" r="2.7" fill="#c4f785"/>
       </svg>PON Reconcile</div>
-      <span class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8-3 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11zM8.5 12l2.5 2.5 5-5"/></svg> Offline · No uploads</span>
+      <span class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8-3 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11zM8.5 12l2.5 2.5 5-5"/></svg> Local processing</span>
     </div>
   </header>
   <main class="wrap">
     <noscript>This tool needs JavaScript to compare your local files.</noscript>
     <div class="intro line">
       <div><h1>Compare ONT inventories</h1>
-      <p>Find missing, moved and duplicate devices across two GPON exports.</p></div>
+      <p>Find missing, moved and duplicate devices. Your data stays in this browser.</p></div>
       <button id="demo" class="secondary"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Try example</button>
       <button id="reset" class="secondary" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>Start over</button>
     </div>
@@ -42,29 +45,48 @@
           <span>Drop a CSV here or <strong>choose file</strong></span>
           <small></small>
         </button>
+        <button class="paste plain">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M8 3h8v4H8zM8 12h8m-8 4h5"/></svg>
+          Paste spreadsheet rows
+        </button>
         <div class="mapping" hidden>
           <div class="fileline"><span class="filename"></span><span class="size"></span></div>
           <div class="columns">
             <label>Serial number<select class="serial"></select></label>
-            <label>Location <span>(optional)</span><select class="location"></select></label>
+            <div class="locations"></div>
           </div>
+          <button class="addField plain">+ Add location column</button>
+          <p class="quality"></p>
         </div>
         <p class="error" role="alert"></p>
       </section>
     </template>
+    <dialog id="pasteDialog" aria-labelledby="pasteHeading">
+      <h2 id="pasteHeading">Paste rows</h2>
+      <p id="pasteHint">Copy the header and data rows from a spreadsheet, or paste CSV text. Check your selection before importing.</p>
+      <textarea spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Spreadsheet or CSV text" aria-describedby="pasteHint" placeholder="Serial,OLT,Port&#10;DEMO00000001,East,01"></textarea>
+      <p role="alert" class="error" id="pasteError"></p>
+      <div class="buttonRow"><button id="cancelPaste" class="secondary">Cancel</button><button id="importPaste" class="primary">Import rows</button></div>
+    </dialog>
     <div class="actions line">
-      <p id="tip">UTF-8 CSV or TSV · Up to 50,000 rows and 10 MiB per file</p>
+      <div><p id="tip" role="status">UTF-8 CSV or TSV · Up to 50,000 rows and 10 MiB per file</p>
+      <div class="textActions"><button class="plain" id="template">Download sample CSV</button>
+      <button class="plain" id="siteDemo">Try a multi-OLT move</button></div></div>
       <button id="compare" class="primary" disabled>Compare inventories <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
     </div>
     <section class="card" id="report" hidden>
       <div class="reportHead line">
         <div><h2 id="summary" tabindex="-1"></h2><p id="description"></p></div>
+        <div class="buttonRow">
+        <button id="totals" class="secondary" title="Download a printable HTML summary of all counts without any identifiers">Save summary</button>
         <button id="download" class="primary"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 4v11M7 10l5 5 5-5"/></svg>Export CSV</button>
+        </div>
       </div>
+      <div id="notice" role="status" hidden><span id="message"></span><button class="plain" id="useOwn" hidden>Use my files →</button></div>
       <div class="filters">
         <div id="chips" role="group" aria-label="Filter by status"></div>
         <div class="line searchline">
-          <input type="search" id="search" placeholder="Search serial or location" aria-label="Search serial or location" maxlength="128">
+          <input type="search" id="search" placeholder="Search serial or location" spellcheck="false" autocomplete="off" autocorrect="off" aria-label="Search serial or location" maxlength="128">
           <span id="showing" aria-live="polite"></span>
         </div>
       </div>
@@ -74,15 +96,15 @@
         </table>
       </div>
       <div class="line pages">
-        <small>Numbers after # refer to data rows. The export covers all filtered pages.</small>
+        <small>Each # marks a data row. CSV includes all filtered pages and their identifiers.</small>
         <div class="pagination"><button id="prev" class="secondary">Previous</button><span id="page"></span><button id="next" class="secondary">Next</button></div>
       </div>
     </section>
     <details>
       <summary>How to prepare your files</summary>
       <p>Select exports with the same coverage and one ONT per row. Include a header and a GPON serial column. A MAC address can resemble a serial, so check the column carefully.</p>
-      <p>Use comparable location labels on both sides to detect moves. For multiple OLTs, include both site and port in the same column. Blank or unmapped locations allow a serial match only.</p>
-      <p>Commas, semicolons and tabs are detected separately for each file. Downloaded reports contain serials and locations. Share them with care.</p>
+      <p>To check for moves, choose the same fields in the same order on both sides. For example, select OLT, frame, slot and port. If any part is blank, only the serial can match.</p>
+      <p>Commas, semicolons and tabs are detected separately. To share counts without identifiers, choose Save summary. Export CSV includes serials and locations.</p>
     </details>
     <details>
       <summary>How serials and duplicates are matched</summary>
@@ -90,10 +112,19 @@
       <p>One repeated serial counts as one duplicate group. Review all its records in the CSV export. Invalid values stay separate. Check any differences against the original exports before changing equipment.</p>
     </details>
   </main>
-  <footer class="wrap line"><span>PON Reconcile · v1.0.0</span><span>MIT License</span></footer>
+  <footer class="wrap line">
+    <span>PON Reconcile · v1.1.0 · MIT</span>
+    <nav aria-label="Project">
+      <a href="https://github.com/janeejnk-web/pon-reconcile/releases/latest/download/pon-reconcile.html" rel="noreferrer">Offline version</a>
+      <a href="https://github.com/janeejnk-web/pon-reconcile/blob/main/guide/malayalam.md" lang="ml" target="_blank" rel="noopener noreferrer">മലയാളം</a>
+      <a href="https://github.com/janeejnk-web/pon-reconcile/issues/new/choose" target="_blank" rel="noopener noreferrer">Give feedback</a>
+      <a href="https://github.com/janeejnk-web/pon-reconcile" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+  </footer>
   <script src="src/csv.js"></script>
   <script src="src/compare.js"></script>
   <script src="src/inventory.js"></script>
+  <script src="src/summary.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

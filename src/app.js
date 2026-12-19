@@ -7,7 +7,7 @@
   const title = text => text.charAt(0).toUpperCase() + text.slice(1);
   const shorten = value => value.length > 128 ? value.slice(0, 125) + '…' : value;
   const pageSize = 50;
-  const { inspect, reconcile, reportCSV, isFinding } = window.PonInventory;
+  const { inspect, suggestLocations, validateLocations, reconcile, reportCSV, isFinding } = window.PonInventory;
   const compare = find('compare');
   const report = find('report');
   const search = find('search');
@@ -41,15 +41,56 @@
     const hasAny = sources.some(s => s.table || s.loading || s.error.textContent);
     find('demo').hidden = hasAny;
     find('reset').hidden = !hasAny;
-    compare.disabled = !sources.every(s => s.table && s.serial.value && !s.error.textContent);
     const ready = sources.every(s => s.table);
+    find('template').hidden = hasAny;
+    find('siteDemo').hidden = hasAny;
+    const maps = sources.map(s => s.mapping());
+    const tip = find('tip');
     const demo = sources.some(s => s.example);
-    find('tip').textContent = ready
-      ? (demo ? 'Example data · ' : '') + (sources.some(s => !s.location.value)
-        ? 'Serial matching only. Choose both locations to detect moves.'
-        : 'Check that both location columns use the same format.')
+    const partial = sources.filter(s => s.example).length === 1;
+    compare.disabled = !sources.every(s => s.table && s.serial.value && !s.error.textContent);
+    tip.className = '';
+    tip.textContent = ready
+      ? (demo ? 'Example data · ' : '') + (maps.some(m => !m.location.length)
+        ? 'Serial matching only. Choose locations on both sides to detect moves.'
+        : 'Check that the location columns are in the same order.')
       : defaultTip;
+    if (!ready || compare.disabled) return;
+    try {
+      if (partial) throw new Error('Remove the remaining example before comparing your own exports.');
+      validateLocations(...maps);
+    } catch (error) {
+      compare.disabled = true;
+      tip.className = 'warning';
+      tip.textContent = error.message;
+    }
   }
+
+  // Pasted text follows the same file size, parsing and mapping rules as a file.
+  const dialog = find('pasteDialog');
+  const editor = dialog.querySelector('textarea');
+  let pasteTarget;
+  function openPaste(target, name) {
+    pasteTarget = target;
+    find('pasteHeading').textContent = 'Paste rows · ' + name;
+    find('pasteError').textContent = '';
+    editor.value = '';
+    dialog.showModal();
+    editor.focus();
+  }
+  find('cancelPaste').onclick = () => dialog.close();
+  dialog.onclose = () => { editor.value = ''; pasteTarget = null; };
+  find('importPaste').onclick = () => {
+    const value = editor.value;
+    const file = new File([value], 'Pasted rows', {type:'text/plain'});
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error('The pasted text exceeds 10 MiB.');
+      pasteTarget.accept(window.PonCSV.parse(value), file.name, false);
+      dialog.close();
+    } catch (error) {
+      find('pasteError').textContent = error.message;
+    }
+  };
 
   function source(name, index) {
     const card = find('source').content.firstElementChild.cloneNode(true);
@@ -59,15 +100,21 @@
     const remove = pick('.remove');
     const mapping = pick('.mapping');
     const serial = pick('.serial');
-    const location = pick('.location');
+    const fields = pick('.locations');
+    const addField = pick('.addField');
+    const paste = pick('.paste');
+    const quality = pick('.quality');
+    let autoLocation = true;
+    let locations = [];
     const error = pick('.error');
-    const state = {error, serial, location, clear, load, table:null, example:false, loading:false};
+    const state = {error, serial, mapping: selections, clear, load, accept,
+      table:null, example:false, loading:false};
     let generation = 0;
     pick('.number').textContent = '0' + index;
     pick('.title').textContent = name;
     drop.querySelector('small').textContent = index === 1 ? 'Original inventory' : 'Updated inventory';
     for (const [target, text] of [[drop,'Choose file'],[input,'CSV file'],[remove,'Remove file'],
-      [serial,'Serial number'],[location,'Location']]) {
+      [serial,'Serial number'],[paste,'Paste spreadsheet rows']]) {
       target.setAttribute('aria-label', name + ' · ' + text);
     }
 
@@ -77,22 +124,106 @@
       state.loading = state.example = false;
       error.textContent = input.value = pick('.filename').textContent = pick('.size').textContent = '';
       serial.replaceChildren();
-      location.replaceChildren();
-      drop.hidden = drop.disabled = false;
+      fields.replaceChildren();
+      quality.textContent = '';
+      autoLocation = true;
+      locations = [];
+      paste.hidden = paste.disabled = drop.hidden = drop.disabled = false;
       mapping.hidden = remove.hidden = true;
       resetReport();
     }
 
+    function selections() {
+      return {serial:serial.value, location:locations.filter(Boolean), autoLocation};
+    }
+
+    function renderFields() {
+      fields.replaceChildren();
+      locations.forEach((selected, position) => {
+        const row = element('label', 'component', '');
+        const group = element('span', 'componentTitle', locations.length === 1
+          ? 'Location (optional)' : 'Location ' + (position + 1));
+        const field = element('select', 'location', '');
+        field.setAttribute('aria-label', name + ' · ' + group.textContent);
+        if (locations.length > 1 && !selected) {
+          const placeholder = new Option('Choose a column', '');
+          placeholder.disabled = true;
+          field.add(placeholder);
+        }
+        const removeOption = new Option(locations.length === 1 ? 'Ignore location' : 'Remove column', '');
+        field.add(removeOption);
+        for (const heading of state.table.headers) field.add(new Option(shorten(heading), heading));
+        if (selected) field.value = selected;
+        else field.selectedIndex = 0;
+        field.onchange = () => {
+          autoLocation = false;
+          if (!field.value && locations.length > 1) locations.splice(position, 1);
+          else locations[position] = field.value;
+          renderFields();
+          fields.querySelectorAll('select')[Math.min(position, locations.length - 1)].focus();
+          check();
+        };
+        row.append(group, field);
+        fields.append(row);
+      });
+      addField.hidden = locations.length >= 4 || locations.includes('') ||
+        state.table.headers.length <= locations.length + 1;
+    }
+
+    addField.onclick = () => {
+      const available = state.table.headers.filter(h => h !== serial.value && !locations.includes(h));
+      if (!available.length) return;
+      autoLocation = false;
+      locations.push('');
+      renderFields();
+      const newSelect = fields.lastElementChild.querySelector('select');
+      newSelect.focus();
+      check();
+    };
+
     function check() {
+      const cols = selections().location;
       error.textContent = !serial.value ? 'Choose the GPON serial number column.'
-        : serial.value === location.value ? 'Choose different columns for serial and location.' : '';
+        : cols.includes(serial.value) ? 'Choose different columns for serial and location.'
+        : new Set(cols).size !== cols.length ? 'Choose distinct location columns.'
+        : locations.length > 1 && locations.includes('') ? 'Choose the added column or remove it.' : '';
+      const index = state.table.headers.indexOf(serial.value);
+      quality.textContent = '';
+      if (index >= 0) {
+        let invalid = 0;
+        for (const row of state.table.rows) {
+          if (window.PonCompare.normalizeSerial(row[index]) === null) invalid++;
+        }
+        if (/mac(?:[ _-]?address)?$/i.test(serial.value)) {
+          quality.textContent = 'Check this column. A MAC address can look like a GPON serial.';
+        } else if (invalid) {
+          quality.textContent = label(invalid, 'unrecognized serial') + '. Check the selected column.';
+        }
+      }
       resetReport();
+    }
+
+    function accept(table, filename, example) {
+      state.table = table;
+      state.example = example;
+      serial.replaceChildren(new Option('Choose a column', ''));
+      for (const heading of table.headers) serial.add(new Option(shorten(heading), heading));
+      serial.value = inspect(table.headers).serial;
+      locations = suggestLocations(table.headers);
+      if (!locations.length) locations.push('');
+      autoLocation = true;
+      renderFields();
+      pick('.filename').textContent = filename;
+      pick('.size').textContent = label(table.rows.length, 'row');
+      mapping.hidden = remove.hidden = false;
+      drop.hidden = paste.hidden = true;
+      check();
     }
 
     async function load(file, example = false) {
       clear();
       const request = generation;
-      state.loading = drop.disabled = true;
+      state.loading = paste.disabled = drop.disabled = true;
       resetReport();
       try {
         if (!file) throw new Error('Choose exactly one CSV file.');
@@ -105,35 +236,20 @@
         } catch {
           throw new Error('Export this file as a UTF-8 CSV and try again.');
         }
-        const table = window.PonCSV.parse(text);
-        const columns = inspect(table.headers);
-        serial.add(new Option('Choose a column', ''));
-        location.add(new Option('Ignore location', ''));
-        for (const heading of table.headers) {
-          serial.add(new Option(shorten(heading), heading));
-          location.add(new Option(shorten(heading), heading));
-        }
-        serial.value = columns.serial;
-        location.value = columns.location;
-        pick('.filename').textContent = file.name;
-        pick('.size').textContent = label(table.rows.length, 'row');
-        state.example = example;
-        state.table = table;
-        mapping.hidden = remove.hidden = false;
-        drop.hidden = true;
-        check();
+        accept(window.PonCSV.parse(text), file.name, example);
       } catch (problem) {
         if (request !== generation) return;
         error.textContent = problem instanceof DOMException
           ? 'Cannot open this file. Choose a local CSV.' : problem.message;
       } finally {
         if (request === generation) {
-          drop.disabled = state.loading = false;
+          drop.disabled = paste.disabled = state.loading = false;
           resetReport();
         }
       }
     }
 
+    paste.onclick = () => openPaste(state, name);
     drop.onclick = () => input.click();
     input.onchange = () => { if (input.files.length) load(input.files[0]); };
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
@@ -144,7 +260,7 @@
       load(e.dataTransfer.files.length === 1 ? e.dataTransfer.files[0] : null);
     };
     remove.onclick = () => { clear(); drop.focus(); };
-    serial.onchange = location.onchange = check;
+    serial.onchange = check;
     find('inputs').append(card);
     return state;
   }
@@ -210,14 +326,23 @@
   function run() {
     if (compare.disabled) return;
     const [before, after] = sources;
-    const map = s => ({serial:s.serial.value, location:s.location.value});
-    const { counts, results } = reconcile(before.table, after.table, map(before), map(after));
+    const { counts, results } = reconcile(before.table, after.table, before.mapping(), after.mapping());
     groups = results;
     const findings = groups.reduce((n, g) => n + Number(isFinding(g.status)), 0);
     status = 'all';
     search.value = '';
     find('summary').textContent = label(findings, 'finding') + ' across ' + label(groups.length, 'group');
-    find('description').textContent = 'Each repeated serial counts once. Invalid rows are listed separately.';
+    find('description').textContent = 'The summary includes totals only. The CSV contains device details.';
+    const warnings = [];
+    if (before.example) warnings.push('Fictional example.');
+    find('useOwn').hidden = !before.example;
+    if (!groups.some(g => g.before.length && g.after.length)) {
+      warnings.push('No shared serials. Check the serial columns and whether both exports cover the same equipment.');
+    } else if (counts.matched) {
+      warnings.push(label(counts.matched, 'serial') + ' matched without comparable locations.');
+    }
+    find('message').textContent = warnings.join(' ');
+    find('notice').hidden = warnings.length === 0;
     const chips = find('chips');
     chips.replaceChildren();
     for (const [key, n] of Object.entries({ all:groups.length, findings, ...counts })) {
@@ -238,27 +363,50 @@
   search.oninput = filter;
   find('prev').onclick = () => { page--; render(); report.scrollIntoView(); };
   find('next').onclick = () => { page++; render(); report.scrollIntoView(); };
-  find('reset').onclick = () => { sources.forEach(s => s.clear()); find('demo').focus(); };
-  find('download').onclick = () => {
-    const blob = new Blob(['\uFEFF', reportCSV(filtered)], {type:'text/csv;charset=utf-8'});
+  find('reset').onclick = () => {
+    sources.forEach(s => s.clear());
+    if (['#example', '#sites'].includes(window.location.hash)) {
+      try { history.replaceState(null, '', window.location.pathname); } catch { /* Local files can restrict history. */ }
+    }
+    find('demo').focus();
+    window.scrollTo(0, 0);
+  };
+  find('useOwn').onclick = () => find('reset').click();
+  function download(name, text, type) {
+    const blob = new Blob([text], {type:type + ';charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'pon-reconcile-' + status + '.csv';
+    anchor.download = name;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
-  };
+  }
+  find('download').onclick = () => download('pon-reconcile-' + status + '.csv',
+    '\uFEFF' + reportCSV(filtered), 'text/csv');
+  find('totals').onclick = () => download('pon-reconcile-summary.html',
+    window.PonSummary.toHTML(groups), 'text/html');
+  find('template').onclick = () => download('pon-example.csv',
+    'ONT SN,OLT,Frame,Slot,Port\r\nDEMO00000001,North,0,1,07\r\nDEMO00000002,North,0,1,08\r\n',
+    'text/csv');
 
   // Embedded so the sample needs no server, even when opened as file://.
   const samples = [
     "ONT SN,Location\nDEMO00000001,North / 01\nDEMO00000002,North / 02\nDEMO00000003,North / 03\nDEMO00000004,South / 01\nDEMO00000005,South / 02\nDEMO00000006,South / 03\nDEMO00000007,\n",
     "Serial Number;PON Port\n44454D4F00000001;North / 01\nDEMO-00000002;South / 06\nDEMO00000004;South / 01\nDEMO00000005;South / 02\nDEMO00000005;South / 08\nDEMO00000006;South / 03\nDEMO00000007;North / 04\nDEMO00000008;North / 09\nINCOMPLETE;North / 10\n"
   ];
-  find('demo').onclick = async () => {
-    await Promise.all(sources.map((s,i) => s.load(new File([samples[i]],
+  const siteSamples = [
+    "ONT SN,OLT,Frame,Slot,Port\nDEMO00000001,North,0,1,07\nDEMO00000002,North,0,1,08\nDEMO00000003,South,0,2,09\n",
+    "Site,Slot,Serial Number,Frame,Port\nSouth,1,44454D4F00000001,0,07\nNorth,1,DEMO00000002,0,08\nSouth,,DEMO00000003,0,09\n"
+  ];
+  async function showExample(data) {
+    await Promise.all(sources.map((s,i) => s.load(new File([data[i]],
       i === 0 ? 'example-before.csv' : 'example-after.csv'), true)));
     if (sources.every(s => s.example)) run();
-  };
+  }
+  find('demo').onclick = () => showExample(samples);
+  find('siteDemo').onclick = () => showExample(siteSamples);
+  if (window.location.hash === '#example') showExample(samples);
+  if (window.location.hash === '#sites') showExample(siteSamples);
 })();

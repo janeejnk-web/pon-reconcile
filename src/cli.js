@@ -13,13 +13,17 @@ const HELP = `Usage: node src/cli.js BEFORE.csv AFTER.csv [options]
 Compare two local UTF-8 inventory files (up to 10 MiB each). Serial and
 location columns are detected separately in each file. To override a
 column, use its exact header, quoting names that contain spaces.
+Repeat each location flag up to four times in comparable order, e.g.
+--before-location OLT --before-location Port --after-location Site --after-location Port.
 
   --before-serial NAME     Serial column in BEFORE.csv
   --after-serial NAME      Serial column in AFTER.csv
-  --before-location NAME   Location column in BEFORE.csv
-  --after-location NAME    Location column in AFTER.csv
-  --no-location            Ignore both location columns
-  --format csv|json        Report format (default csv)
+  --before-location NAME   Location component in BEFORE.csv (repeatable)
+  --after-location NAME    Location component in AFTER.csv (repeatable)
+  --no-location            Ignore all location columns
+  --format csv|json|summary
+                           Report format (default csv). Summary produces
+                           counts-only JSON and excludes device identifiers.
   --changes-only           Show only added, missing, moved, duplicate
                            and invalid results. Totals still cover all groups.
   --fail-on-changes        Exit with code 2 if any of those findings exist
@@ -38,6 +42,7 @@ function optionsFor(args) {
     parsed = parseArgs({
       args,
       allowPositionals: true,
+      tokens: true,
       options: {
         help: { type: 'boolean', short: 'h' },
         format: { type: 'string', default: 'csv' },
@@ -46,8 +51,8 @@ function optionsFor(args) {
         'no-location': { type: 'boolean' },
         'before-serial': { type: 'string' },
         'after-serial': { type: 'string' },
-        'before-location': { type: 'string' },
-        'after-location': { type: 'string' },
+        'before-location': { type: 'string', multiple: true },
+        'after-location': { type: 'string', multiple: true },
       },
     });
   } catch {
@@ -55,11 +60,17 @@ function optionsFor(args) {
   }
   const { values, positionals } = parsed;
   if (values.help) return values;
+  if (parsed.tokens.filter(t => t.kind === 'option' && t.name === 'format').length > 1) {
+    throw new InputError('Specify --format only once.');
+  }
   if (positionals.length !== 2) {
     throw new InputError('Provide a before file and an after file. See --help.');
   }
-  if (!['csv', 'json'].includes(values.format)) {
-    throw new InputError('Choose --format csv or --format json.');
+  if (!['csv', 'json', 'summary'].includes(values.format)) {
+    throw new InputError('Choose --format csv, json or summary.');
+  }
+  if (values.format === 'summary' && values['changes-only']) {
+    throw new InputError('Remove --changes-only because --format summary counts all groups.');
   }
   if (values['no-location'] &&
       (values['before-location'] !== undefined || values['after-location'] !== undefined)) {
@@ -99,17 +110,17 @@ function columns(headers, side, options) {
   const auto = inventory.inspect(headers);
   const serial = options[`${side}-serial`] ?? auto.serial;
   const explicitLocation = options[`${side}-location`];
-  const location = options['no-location'] ? '' : explicitLocation ?? auto.location;
+  const location = options['no-location'] ? [] : explicitLocation ?? inventory.suggestLocations(headers);
   if (!headers.includes(serial)) {
     throw new InputError(`Choose a valid serial column with --${side}-serial.`);
   }
-  if (explicitLocation !== undefined && !headers.includes(explicitLocation)) {
+  if (location.some(name => !headers.includes(name))) {
     throw new InputError(`Choose a valid location column with --${side}-location.`);
   }
-  if (serial === location) {
+  if (location.includes(serial)) {
     throw new InputError(`Choose distinct ${side} columns or use --no-location.`);
   }
-  return { serial, location };
+  return { serial, location, autoLocation: explicitLocation === undefined };
 }
 
 function main(args) {
@@ -120,16 +131,25 @@ function main(args) {
   }
   const before = readTable(options.before, 'before');
   const after = readTable(options.after, 'after');
-  const { counts, results } = inventory.reconcile(
-    before, after,
-    columns(before.headers, 'before', options),
-    columns(after.headers, 'after', options),
-  );
+  const left = columns(before.headers, 'before', options);
+  const right = columns(after.headers, 'after', options);
+  if (Boolean(left.location.length) !== Boolean(right.location.length)) {
+    if (!left.autoLocation || !right.autoLocation) {
+      throw new InputError('Map a location on both sides with --before-location and --after-location.');
+    }
+    process.stderr.write('Location detected in only one file. Comparing serial numbers only.\n');
+  }
+  const { counts, results } = inventory.reconcile(before, after, left, right);
   const findings = results.filter(row => inventory.isFinding(row.status));
   const selected = options['changes-only'] ? findings : results;
-  const report = options.format === 'json'
-    ? JSON.stringify({ counts, results: selected })
-    : inventory.reportCSV(selected);
+  let report;
+  if (options.format === 'summary') {
+    report = JSON.stringify(require('./summary.js').summarize(results));
+  } else if (options.format === 'json') {
+    report = JSON.stringify({ counts, results: selected });
+  } else {
+    report = inventory.reportCSV(selected);
+  }
 
   process.stdout.write(report.endsWith('\n') ? report : report + '\n');
   process.stderr.write(Object.entries(counts).map(([key, value]) => `${key}=${value}`).join(' ') + '\n');
@@ -139,7 +159,11 @@ function main(args) {
 try {
   main(process.argv.slice(2));
 } catch (error) {
-  const message = error instanceof InputError ? error.message : 'Could not compare the inventories.';
+  let message = 'Could not compare the inventories.';
+  if (error instanceof InputError) message = error.message;
+  if (error instanceof inventory.MappingError) {
+    message = error.message + ' Set --before-location and --after-location or use --no-location.';
+  }
   process.stderr.write(`pon-reconcile: ${message}\n`);
   process.exitCode = 1;
 }

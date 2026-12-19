@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const scripts = ['src/csv.js', 'src/compare.js', 'src/inventory.js', 'src/app.js'];
+const scripts = ['src/csv.js', 'src/compare.js', 'src/inventory.js', 'src/summary.js', 'src/app.js'];
 
 function hash(text) {
   return "'sha256-" + createHash('sha256').update(text).digest('base64') + "'";

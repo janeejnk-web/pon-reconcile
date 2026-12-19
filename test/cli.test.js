@@ -116,3 +116,11 @@ test('missing, malformed, non-UTF-8 and oversized files fail without partial rep
   fs.truncateSync(inputs[1], 10 * 1024 * 1024 + 1);
   fails(inputs, /10 MiB/);
 });
+
+test('explicit location comparison never silently falls back to serial-only matching', t => {
+  const inputs = files(t, file, 'serial,Cabinet\nTEST00000001,Room B\n');
+  fails([...inputs, '--before-location', 'location', '--fail-on-changes'], /both sides/);
+  const automatic = run(...inputs);
+  assert.equal(automatic.status, 0);
+  assert.match(automatic.stderr, /serial numbers only/);
+});

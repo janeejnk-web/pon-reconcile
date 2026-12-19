@@ -2,6 +2,8 @@
 (function () {
   'use strict';
 
+  const DELIMITERS = [',', ';', '\t'];
+  const MAX_HEADER_LENGTH = 512;
   const MAX_COLUMNS = 100;
   const MAX_ROWS = 50000;
 
@@ -9,10 +11,18 @@
     return ch === '\r' || ch === '\n';
   }
 
+  // Return the start of the whole line, including any leading TSV delimiter.
+  function firstNonblankLine(text, offset = 0) {
+    const first = text.slice(offset).search(/\S/u);
+    if (first < 0) return -1;
+    const at = offset + first;
+    return Math.max(text.lastIndexOf('\n', at), text.lastIndexOf('\r', at)) + 1;
+  }
+
   // Look only at the first logical record. A quoted header can contain any
   // delimiter, escaped quotes, or a newline without affecting the counts.
   function detectDelimiter(text, start) {
-    const counts = new Map([[',', 0], [';', 0], ['\t', 0]]);
+    const counts = new Map(DELIMITERS.map(ch => [ch, 0]));
     let quoted = false;
     for (let i = start; i < text.length; i++) {
       const ch = text[i];
@@ -33,16 +43,40 @@
     return winners[0];
   }
 
+  function decodeField(raw, quoted, header) {
+    if (!header) return quoted ? raw.replace(/""/g, '"') : raw;
+    const trimmed = raw.trim();
+    // Each Unicode code point takes at most two UTF-16 units, even when
+    // escaped as a doubled quote. Bound allocations before unescaping.
+    if (trimmed.length <= 2 * MAX_HEADER_LENGTH) {
+      const name = quoted ? trimmed.replace(/""/g, '"') : trimmed;
+      if ([...name].length <= MAX_HEADER_LENGTH) return name;
+    }
+    throw new Error(`CSV header names cannot exceed ${MAX_HEADER_LENGTH} characters.`);
+  }
+
   function parse(text) {
     if (typeof text !== 'string') throw new TypeError('Expected CSV text.');
     if (text.includes('\0')) throw new Error('File contains NUL bytes. Export it as UTF-8 CSV.');
     if (text.startsWith('\uFEFF')) text = text.slice(1);
 
-    // Keep leading delimiters in the header so we can detect a missing name.
-    const first = text.search(/\S/u);
-    if (first === -1) throw new Error('The CSV file is empty.');
-    let pos = Math.max(text.lastIndexOf('\n', first), text.lastIndexOf('\r', first)) + 1;
-    const delimiter = detectDelimiter(text, pos);
+    let pos = firstNonblankLine(text);
+    if (pos === -1) throw new Error('The CSV file is empty.');
+
+    // Excel's optional sep= line precedes the header. Do not trim the
+    // separator: in a TSV it is a literal tab. Quoted values are ordinary data.
+    const directive = /^sep=([^\r\n]*)(?:\r\n?|\n|$)/i.exec(text.slice(pos));
+    let delimiter;
+    if (directive && DELIMITERS.includes(directive[1])) {
+      delimiter = directive[1];
+      pos = firstNonblankLine(text, pos + directive[0].length);
+      if (pos === -1) throw new Error('The CSV needs a header after the sep= directive.');
+    } else if (directive && !DELIMITERS.some(ch => directive[1].includes(ch))) {
+      // A line like "sep=,Port" is a regular multi-column header.
+      throw new Error('Unsupported sep= directive. Use a comma, semicolon or literal tab.');
+    } else {
+      delimiter = detectDelimiter(text, pos);
+    }
     const rows = [];
     let headers;
 
@@ -62,8 +96,10 @@
             end = text.indexOf('"', end + 2);
           }
           if (end === -1) throw new Error(`Record ${record} has an unclosed quote.`);
-          row.push(text.slice(start, end).replace(/""/g, '"'));
+          row.push(decodeField(text.slice(start, end), true, !headers));
           pos = end + 1;
+          // Some exports pad closed quotes with spaces. A tab is never padding.
+          while (text[pos] === ' ') pos++;
           if (pos < text.length && text[pos] !== delimiter && !newline(text[pos])) {
             throw new Error(`Record ${record} has unexpected text after a closing quote.`);
           }
@@ -75,7 +111,7 @@
           }
           const value = text.slice(start, pos);
           if (value.trim()) blank = false;
-          row.push(value);
+          row.push(decodeField(value, false, !headers));
         }
         if (text[pos] !== delimiter) break;
         blank = false; // Explicit empty cells are data, even if all are empty.
@@ -86,7 +122,7 @@
       if (text[pos] === '\n') pos++;
       if (blank) continue;
       if (!headers) {
-        headers = row.map(h => h.trim());
+        headers = row;
         if (headers.includes('')) throw new Error('Each CSV header column needs a name.');
         if (new Set(headers.map(h => h.toLowerCase())).size !== headers.length) {
           throw new Error('Duplicate CSV header names. Give each column a unique name.');

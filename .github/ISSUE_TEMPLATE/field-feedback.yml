@@ -1,0 +1,34 @@
+name: Field feedback
+description: Tell us what worked or got in your way during an inventory check.
+title: "[Field feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Replace all real details with invented examples.
+        Never attach inventory exports, customer data, credentials, live identifiers or screenshots from an operational system.
+  - type: dropdown
+    id: task
+    attributes:
+      label: Which workflow did you try?
+      options:
+        - Pre-migration inventory review
+        - Post-migration checks
+        - Duplicate or missing device investigation
+        - Scheduled CLI reporting
+        - Evaluating the examples
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did the comparison help you check?
+      description: Describe the outcome in general terms. Leave out names, actual counts and equipment identifiers.
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: What would make the next comparison easier?
+      description: If a column was hard to map, illustrate it with invented headers and values.
